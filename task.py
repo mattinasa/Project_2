@@ -318,45 +318,47 @@ def analyze_route_stops(df, route_col='线路号', stops_col='ride_stops'):  ##�
     return result
 
 
-def plot_route_stops_top15(route_stats):##绘制平均搭乘站点数最高的前15条线路的水平条形图
+def plot_route_stops_top15(route_stats):#绘制平均搭乘站点数最高的前15条线路的水平条形图
+    top15 = route_stats.head(15).copy()
+    fig, ax = plt.subplots(figsize=(12, 8))
 
-    top15 = route_stats.head(15).copy()#取前15条线路
-    fig, ax = plt.subplots(figsize=(10, 8))#创建图形
-    #使用 seaborn 绘制水平条形图
+    #绘制条形图
     sns.barplot(
         data=top15,
         y='线路号',
         x='mean_stops',
-        hue='线路号',
         palette='Blues_d',
-        errorbar=('ci', None),  # 不使用置信区间
-        capsize=0.3,
-        ax=ax,
-        legend=False
+        orient='h',
+        ax=ax
     )
 
-    # 添加误差棒（标准差）
+    #添加误差棒
     for i, (idx, row) in enumerate(top15.iterrows()):
+        bar = ax.patches[i]
+        y_pos = bar.get_y() + bar.get_height() / 2
+
         ax.errorbar(
             x=row['mean_stops'],
-            y=i,
+            y=y_pos,
             xerr=row['std_stops'],
             fmt='none',
             color='black',
             capsize=0.3,
-            capthick=1,
-            elinewidth=1
+            capthick=1.5,
+            elinewidth=1.5,
+            zorder=10
         )
 
-    ax.set_xlabel('平均搭乘站点数', fontsize=12) #设置标签和标题
+    ax.set_xlabel('平均搭乘站点数', fontsize=12)
     ax.set_ylabel('线路号', fontsize=12)
     ax.set_title('平均搭乘站点数最高的前15条线路', fontsize=14, fontweight='bold')
-    ax.set_xlim(0, top15['mean_stops'].max() + top15['std_stops'].max() * 0.5)#x轴从0开始
-    ax.grid(axis='x', alpha=0.3, linestyle='--')#添加网格线
-    ax.set_axisbelow(True)
 
+    max_mean = top15['mean_stops'].max()##调整x轴的范围
+    max_std = top15['std_stops'].max()
+    ax.set_xlim(0, max_mean + max_std * 1.5) #扩大范围
+
+    ax.grid(axis='x', alpha=0.3, linestyle='--')
     plt.tight_layout()
-
     plt.savefig('route_stops.png', dpi=150, bbox_inches='tight')
     print("\n图片已保存为: route_stops.png")
     plt.show()
@@ -365,3 +367,9 @@ def plot_route_stops_top15(route_stats):##绘制平均搭乘站点数最高的�
 if __name__ == "__main__":
     analyzer = ICDataAnalyzer('ICData.csv')
     df = analyzer.run_analysis()
+    # 在你的 main 中，调用前添加
+    route_stats = analyze_route_stops(df)
+    print("线路统计完整数据：")
+    print(route_stats.head(20))
+    print("\n标准差描述统计：")
+    print(route_stats['std_stops'].describe())
