@@ -65,6 +65,20 @@ class ICDataAnalyzer:
         print("\n各列数据类型：")
         print(info['各列数据类型'])
 
+    def parse_time(self):  # 用于时间转化与解析
+        if self.df is None:
+            print("错误：数据未加载，请先调用 load_data()")
+            return None
+
+        try:
+            self.df['交易时间_datetime'] = pd.to_datetime(self.df['交易时间'])  # 转换为datetime类型
+            self.df['hour'] = self.df['交易时间_datetime'].dt.hour  # 提取小时字段
+            return self.df['hour']
+
+        except Exception as e:
+            print(f"时间解析失败: {e}")
+            return None
+
     def run_analysis(self):
         if self.load_data() is None:#加载数据
             return None
@@ -72,7 +86,9 @@ class ICDataAnalyzer:
         self.compute_station_count()#计算站数
         self.print_head()#运行打印前五行
         self.print_basic_info()#打印基本信息
+        self.parse_time()
         return self.df
+
 
 
 
