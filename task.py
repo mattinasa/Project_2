@@ -279,6 +279,88 @@ class ICDataAnalyzer:
 
         return route_stats
 
+    def calculate_phf(self):##使用滑动窗口来进行分钟粒度统计
+        #排查错误
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+        if 'hour' not in self.df.columns:
+            print("错误：缺少 'hour' 列，请先执行 parse_time()")
+            return None
+        if '交易时间_datetime' not in self.df.columns:
+            print("错误：缺少 '交易时间_datetime' 列，请先执行 parse_time()")
+            return None
+
+        normal_df = self.df[self.df['刷卡类型'] == 0].copy()#筛选刷卡类型为0的记录
+        if len(normal_df) == 0:
+            print("错误：无正常刷卡记录")
+            return None
+
+        ##高峰小时识别
+        hourly_counts = normal_df.groupby('hour').size()#按照小时整合数据
+        peak_hour = hourly_counts.idxmax()#找出高峰小时
+        peak_hour_count = hourly_counts.max()#记录数量
+
+        print("\n" + "=" * 60)
+        print("【任务四：高峰小时系数计算】")
+        print("=" * 60)
+        print(f"高峰小时：{peak_hour:02d}:00 ~ {peak_hour + 1:02d}:00，刷卡量：{peak_hour_count} 次")
+
+        peak_hour_df = normal_df[normal_df['hour'] == peak_hour].copy()#整合高峰小时内的数据
+        peak_hour_df['minute_of_hour'] = peak_hour_df['交易时间_datetime'].dt.minute#获取高峰小时内的时间戳（分钟数，从0到60）
+
+        max_5_count = 0##5分钟滑动窗口起始设定
+        max_5_start = 0
+
+
+        for start_min in range(0, 56): #滑动窗口：从0到55分钟（确保窗口完整）
+            end_min = start_min + 5
+            #统计该窗口内的刷卡量
+            window_count = len(peak_hour_df[
+                                   (peak_hour_df['minute_of_hour'] >= start_min) &
+                                   (peak_hour_df['minute_of_hour'] < end_min)
+                                   ])
+
+            if window_count > max_5_count:
+                max_5_count = window_count
+                max_5_start = start_min
+
+        max_5_end = max_5_start + 5#记录末尾时间
+        phf5 = peak_hour_count / (12 * max_5_count)#计算PHF5
+        print(f"\n最大5分钟刷卡量（{peak_hour:02d}:{max_5_start:02d}~{peak_hour:02d}:{max_5_end:02d}）：{max_5_count} 次")
+        print(f"PHF5 = {peak_hour_count} / (12 × {max_5_count}) = {phf5:.4f}")
+
+        max_15_count = 0##15分钟滑动窗口起始设定
+        max_15_start = 0
+
+
+        for start_min in range(0, 46):  #滑动窗口：从 0 到 45 分钟（确保窗口完整）
+            end_min = start_min + 15
+            window_count = len(peak_hour_df[
+                                   (peak_hour_df['minute_of_hour'] >= start_min) &
+                                   (peak_hour_df['minute_of_hour'] < end_min)
+                                   ])
+
+            if window_count > max_15_count:
+                max_15_count = window_count
+                max_15_start = start_min
+
+        max_15_end = max_15_start + 15#记录末尾时间
+        phf15 = peak_hour_count / (4 * max_15_count)#计算PHF15
+        print(f"\n最大15分钟刷卡量（{peak_hour:02d}:{max_15_start:02d}~{peak_hour:02d}:{max_15_end:02d}）：{max_15_count} 次")
+        print(f"PHF15 = {peak_hour_count} / (4 × {max_15_count}) = {phf15:.4f}")
+
+        return {
+            'peak_hour': peak_hour,
+            'peak_hour_count': peak_hour_count,
+            'max_5_count': max_5_count,
+            'max_5_window': f"{peak_hour:02d}:{max_5_start:02d}~{peak_hour:02d}:{max_5_end:02d}",
+            'phf5': phf5,
+            'max_15_count': max_15_count,
+            'max_15_window': f"{peak_hour:02d}:{max_15_start:02d}~{peak_hour:02d}:{max_15_end:02d}",
+            'phf15': phf15
+        }
+
     def run_analysis(self):
 
         if self.load_data() is None:#加载数据
@@ -296,6 +378,9 @@ class ICDataAnalyzer:
 
         ####任务3：线路站点分析
         self.run_route_analysis()
+
+        ####任务四：高峰小时系数计算
+        self.calculate_phf()
 
         return self.df
 
@@ -327,9 +412,11 @@ def plot_route_stops_top15(route_stats):#绘制平均搭乘站点数最高的前
         data=top15,
         y='线路号',
         x='mean_stops',
+        hue='线路号',  # 添加 hue
         palette='Blues_d',
         orient='h',
-        ax=ax
+        ax=ax,
+        legend=False  # 不显示图例
     )
 
     #添加误差棒
@@ -367,9 +454,3 @@ def plot_route_stops_top15(route_stats):#绘制平均搭乘站点数最高的前
 if __name__ == "__main__":
     analyzer = ICDataAnalyzer('ICData.csv')
     df = analyzer.run_analysis()
-    # 在你的 main 中，调用前添加
-    route_stats = analyze_route_stops(df)
-    print("线路统计完整数据：")
-    print(route_stats.head(20))
-    print("\n标准差描述统计：")
-    print(route_stats['std_stops'].describe())
