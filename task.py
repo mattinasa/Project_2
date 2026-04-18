@@ -259,6 +259,68 @@ class ICDataAnalyzer:
 
         plt.show()
 
+    def export_driver_info(self):##线路驾驶员信息批量导出
+        #排查错误
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+        if '线路号' not in self.df.columns:
+            print("错误：缺少 '线路号' 列")
+            return None
+        if '车辆编号' not in self.df.columns:
+            print("错误：缺少 '车辆编号' 列")
+            return None
+        if '驾驶员编号' not in self.df.columns:
+            print("错误：缺少 '驾驶员编号' 列")
+            return None
+
+        filtered_df = self.df[(self.df['线路号'] >= 1101) & (self.df['线路号'] <= 1120)].copy()#筛选指定区间的数据
+        if len(filtered_df) == 0:
+            print("错误：未找到线路号1101-1120的记录")
+            return None
+
+        print("\n" + "=" * 60)
+        print("【任务五：线路驾驶员信息批量导出】")
+        print("=" * 60)
+
+        import os
+        folder_name = "线路驾驶员信息"
+        if not os.path.exists(folder_name):
+            os.makedirs(folder_name)
+            print(f"已创建文件夹: {folder_name}")
+
+        route_numbers = range(1101, 1121)#获取所有需要处理的线路号
+        success_count = 0#初始化
+        file_paths = []#初始化
+
+        for route in route_numbers:
+            # 筛选当前线路的数据
+            route_df = filtered_df[filtered_df['线路号'] == route]
+
+            if len(route_df) == 0:
+                print(f" 线路 {route}: 无数据，跳过")
+                continue
+
+            driver_mapping = route_df[['车辆编号', '驾驶员编号']].drop_duplicates()# 获取车辆编号→驾驶员编号对应关系，按车辆编号分组，取第一个驾驶员编号
+            driver_mapping = driver_mapping.sort_values('车辆编号')#按车辆编号排序
+            file_path = os.path.join(folder_name, f"{route}.txt")#写入txt文件
+
+            with open(file_path, 'w', encoding='utf-8') as f:
+                f.write(f"线路号: {route}\n")
+                f.write("车辆编号\t驾驶员编号\n")
+                for _, row in driver_mapping.iterrows():
+                    f.write(f"{int(row['车辆编号'])}\t\t{int(row['驾驶员编号'])}\n")
+
+            file_paths.append(file_path)
+            success_count += 1
+            print(f"✓ 已生成: {file_path}")
+
+        print("\n" + "-" * 40)#打印汇总消息
+        print(f"导出完成！共生成 {success_count} 个文件")
+        print(f"保存路径: {os.path.abspath(folder_name)}")
+
+        return file_paths
+
     def run_route_analysis(self):#线路站点分析
         if self.df is None:
             print("错误：数据未加载，请先执行任务一")
@@ -381,6 +443,9 @@ class ICDataAnalyzer:
 
         ####任务四：高峰小时系数计算
         self.calculate_phf()
+
+        ####任务五
+        self.export_driver_info()
 
         return self.df
 
