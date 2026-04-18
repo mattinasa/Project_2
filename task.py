@@ -1,5 +1,9 @@
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
+
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'DejaVu Sans']#解决中文问题
+plt.rcParams['axes.unicode_minus'] = False
 
 class ICDataAnalyzer:
     def __init__(self, file_path):
@@ -195,6 +199,65 @@ class ICDataAnalyzer:
             'late_night_pct': late_night_pct
         }
 
+    def plot_hourly_distribution(self):#数据可视化，绘制图表
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+
+        if 'hour' not in self.df.columns:##照样进行检查
+            print("错误：缺少 'hour' 列，请先执行 parse_time()")
+            return None
+
+        hourly_counts = self.df[self.df['刷卡类型'] == 0]['hour'].value_counts().sort_index()#统计各小时刷卡量（仅刷卡类型=0）
+        hours = range(24)#准备数据
+        counts = [hourly_counts.get(h, 0) for h in hours]
+
+
+        colors = []#进行颜色调节，使得图表看起来美观，早峰前(<7)和深夜(>=22)用不同颜色
+        for h in hours:
+            if h < 7:
+                colors.append('orange') #早峰前时段
+            elif h >= 22:
+                colors.append('red') #深夜时段
+            else:
+                colors.append('steelblue') #其他时段
+
+
+        fig,ax = plt.subplots(figsize=(12, 6))#创建图形
+        bars = ax.bar(hours, counts, color=colors, alpha=0.8, edgecolor='black', linewidth=0.5)# 绘制柱状图
+
+        ticks = range(0, 24, 2)#设置x轴的步长
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([str(t) for t in ticks])
+        ax.set_xlabel('时间（小时）', fontsize=12)#设置x轴中文标签
+        ax.set_ylabel('刷卡量（次）', fontsize=12)#设置y轴中文标签
+        ax.set_title('24小时刷卡量分布图', fontsize=14, fontweight='bold')#设置标题
+
+        from matplotlib.patches import Patch#添加图例
+        legend_elements = [
+            Patch(facecolor='steelblue', alpha=0.8, label='普通时段'),
+            Patch(facecolor='orange', alpha=0.8, label='早峰前时段 (hour < 7)'),
+            Patch(facecolor='red', alpha=0.8, label='深夜时段 (hour ≥ 22)')
+        ]
+        ax.legend(handles=legend_elements, loc='upper right', fontsize=10)
+
+
+        ax.grid(axis='y', alpha=0.3, linestyle='--')#添加水平网格线
+        ax.set_axisbelow(True)  #网格线在柱状图下方
+
+
+        for i,(bar, count) in enumerate(zip(bars, counts)):#添加数值标签
+            if count > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 5,
+                        f'{count}', ha='center', va='bottom', fontsize=8)
+
+        plt.tight_layout()#自动进行图之间的间距调整
+
+        plt.savefig('hour_distribution.png', dpi=150, bbox_inches='tight')#保存图片
+        print("\n图片已保存为: hour_distribution.png")
+
+        plt.show()
+
     def run_analysis(self):
 
         if self.load_data() is None:#加载数据
@@ -208,6 +271,7 @@ class ICDataAnalyzer:
 
         ####任务2：时间分布分析
         self.analyze_time_distribution()
+        self.plot_hourly_distribution()
 
         return self.df
 
