@@ -1,5 +1,5 @@
 import pandas as pd
-
+import numpy as np
 
 class ICDataAnalyzer:
     def __init__(self, file_path):
@@ -151,19 +151,65 @@ class ICDataAnalyzer:
             print(f"时间解析失败: {e}")
             return None
 
+    def analyze_time_distribution(self):#时间分布分析
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+
+        if 'hour' not in self.df.columns:# 检查必要的列
+            print("错误：缺少 'hour' 列，请先执行 parse_time()")
+            return None
+
+        hour_array = self.df['hour'].values
+        card_type_array = self.df['刷卡类型'].values
+
+        is_normal_card = (card_type_array == 0)# 筛选刷卡类型为0的记录
+        normal_hours = hour_array[is_normal_card]
+
+        early_peak_count = np.sum(normal_hours < 7)
+        late_night_count = np.sum(normal_hours >= 22)
+        total_count = len(normal_hours)
+
+        early_peak_pct = (early_peak_count / total_count) * 100 if total_count > 0 else 0 # 计算百分比
+        late_night_pct = (late_night_count / total_count) * 100 if total_count > 0 else 0
+
+        # 打印结果
+        print("\n" + "=" * 60)
+        print("【任务二：时间分布分析 - 早晚时段刷卡量统计】")
+        print("=" * 60)
+        print(f"全天总刷卡量（刷卡类型=0）: {total_count:,} 条")
+        print("\n使用 numpy 布尔索引统计结果：")
+        print("-" * 40)
+        print(f"早峰前时段 (hour < 7):")
+        print(f"  刷卡量: {early_peak_count:,} 条")
+        print(f"  占比: {early_peak_pct:.2f}%")
+        print(f"\n深夜时段 (hour >= 22):")
+        print(f"  刷卡量: {late_night_count:,} 条")
+        print(f"  占比: {late_night_pct:.2f}%")
+
+        return {
+            'early_peak_count': early_peak_count,
+            'late_night_count': late_night_count,
+            'total_count': total_count,
+            'early_peak_pct': early_peak_pct,
+            'late_night_pct': late_night_pct
+        }
+
     def run_analysis(self):
 
         if self.load_data() is None:#加载数据
             return None
-
+        ####任务1，数据预处理
         self.print_head()#打印前五行
         self.print_basic_info()#打印基本信息
         self.parse_time()#时间解析
         self.compute_station_count()#计算节点并处理异常数据
         self.check_missing_values(strategy='fill')#缺失值检查和处理，默认处理策略为填充数据，处理方式：数值取中位数，非数值取众数
 
-        return self.df
+        ####任务2：时间分布分析
+        self.analyze_time_distribution()
 
+        return self.df
 
 
 if __name__ == "__main__":
