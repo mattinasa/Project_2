@@ -50,6 +50,56 @@ class ICDataAnalyzer:
             print(f"当前列名: {list(self.df.columns)}")
             return None
 
+    def check_missing_values(self, strategy='fill'):#缺失值检查与处理
+        #处理策略，'fill' 填充 或 'drop' 删除，默认 'fill'
+        if self.df is None:
+            print("错误：数据未加载，请先调用 load_data()")
+            return None
+
+        missing_count = self.df.isnull().sum()# 统计各列缺失值
+        missing_total = missing_count.sum()
+
+        print(f"总缺失值数量: {missing_total}")
+        print("\n各列缺失值详情:")
+        for col in self.df.columns:
+            count = missing_count[col]
+            if count > 0:
+                pct = (count / len(self.df)) * 100
+                print(f"  {col}: {count} 条 ({pct:.2f}%)")
+            else:
+                print(f"  {col}: 0 条")
+
+        if missing_total > 0:#如果有缺失值，执行处理策略
+            print(f"\n【缺失值处理策略】")
+            print(f"采用策略: {'填充' if strategy == 'fill' else '删除'}")
+
+            if strategy == 'fill':#填充策略：数值列用中位数，非数值列用众数
+                for col in self.df.columns:
+
+                    if self.df[col].isnull().sum() > 0:
+                        if self.df[col].dtype in ['int64', 'float64']:#数值列用中位数填充
+                            median_val = self.df[col].median()
+                            self.df[col].fillna(median_val, inplace=True)
+                            print(f"  {col}: 用中位数 {median_val} 填充")
+
+                        else:#非数值列用众数填充
+                            mode_val = self.df[col].mode()[0] if len(self.df[col].mode()) > 0 else "未知"
+                            self.df[col].fillna(mode_val, inplace=True)
+                            print(f"  {col}: 用众数 '{mode_val}' 填充")
+
+                print(f"\n填充后剩余缺失值: {self.df.isnull().sum().sum()}")
+
+            elif strategy == 'drop':#删除策略：删除包含缺失值的行
+                before_count = len(self.df)
+                self.df.dropna(inplace=True)
+                after_count = len(self.df)
+                print(f"  删除了 {before_count - after_count} 行包含缺失值的数据")
+                print(f"  剩余数据: {after_count} 行")
+        else:
+            print("\n✓ 数据无缺失值，无需处理")
+
+        return missing_total
+
     def get_basic_info(self):#获取数据集的基本信息
         if self.df is None:
             print("错误：数据未加载，请先调用 load_data()")
