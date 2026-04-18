@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import seaborn as sns
 
 plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'DejaVu Sans']#解决中文问题
 plt.rcParams['axes.unicode_minus'] = False
@@ -258,6 +259,7 @@ class ICDataAnalyzer:
 
         plt.show()
 
+
     def run_analysis(self):
 
         if self.load_data() is None:#加载数据
@@ -276,6 +278,68 @@ class ICDataAnalyzer:
         return self.df
 
 
+def analyze_route_stops(df, route_col='线路号', stops_col='ride_stops'):  ##任务3给定的函数
+    """
+    计算各线路乘客的平均搭乘站点数及其标准差。
+    Parameters
+    ----------
+    df : pd.DataFrame  预处理后的数据集
+    route_col : str    线路号列名
+    stops_col : str    搭乘站点数列名
+    Returns
+    -------
+    pd.DataFrame  包含列：线路号、mean_stops、std_stops，按 mean_stops 降序排列
+    """
+
+    result = df.groupby(route_col)[stops_col].agg(mean_stops='mean',std_stops='std').reset_index()#按线路号分组，计算均值和标准差
+    result = result.sort_values('mean_stops', ascending=False)#按 mean_stops 降序排列
+    return result
+
+
+def plot_route_stops_top15(route_stats):##绘制平均搭乘站点数最高的前15条线路的水平条形图
+
+    top15 = route_stats.head(15).copy()#取前15条线路
+    fig, ax = plt.subplots(figsize=(10, 8))#创建图形
+    #使用 seaborn 绘制水平条形图
+    sns.barplot(
+        data=top15,
+        y='线路号',
+        x='mean_stops',
+        hue='线路号',
+        palette='Blues_d',
+        errorbar=('ci', None),  # 不使用置信区间
+        capsize=0.3,
+        ax=ax,
+        legend=False
+    )
+
+    # 添加误差棒（标准差）
+    for i, (idx, row) in enumerate(top15.iterrows()):
+        ax.errorbar(
+            x=row['mean_stops'],
+            y=i,
+            xerr=row['std_stops'],
+            fmt='none',
+            color='black',
+            capsize=0.3,
+            capthick=1,
+            elinewidth=1
+        )
+
+    ax.set_xlabel('平均搭乘站点数', fontsize=12) #设置标签和标题
+    ax.set_ylabel('线路号', fontsize=12)
+    ax.set_title('平均搭乘站点数最高的前15条线路', fontsize=14, fontweight='bold')
+    ax.set_xlim(0, top15['mean_stops'].max() + top15['std_stops'].max() * 0.5)#x轴从0开始
+    ax.grid(axis='x', alpha=0.3, linestyle='--')#添加网格线
+    ax.set_axisbelow(True)
+
+    plt.tight_layout()
+
+    plt.savefig('route_stops.png', dpi=150, bbox_inches='tight')
+    print("\n图片已保存为: route_stops.png")
+    plt.show()
+
+
 if __name__ == "__main__":
     analyzer = ICDataAnalyzer('ICData.csv')
-    df = analyzer.run_analysis()#任务1.1的完整分析
+    df = analyzer.run_analysis()
