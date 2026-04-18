@@ -423,6 +423,116 @@ class ICDataAnalyzer:
             'phf15': phf15
         }
 
+    def analyze_performance_ranking(self):
+        """
+        任务六：服务绩效排名分析
+        1. 找出服务人次最多的 Top 10 司机、线路、上车站点、车辆
+        2. 绘制热力图可视化
+        """
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+
+        # 筛选刷卡类型为0的有效记录
+        valid_df = self.df[self.df['刷卡类型'] == 0].copy()
+
+        if len(valid_df) == 0:
+            print("错误：无有效刷卡记录")
+            return None
+
+        print("\n" + "=" * 60)
+        print("【任务六：服务绩效排名分析】")
+        print("=" * 60)
+
+        # ========== 1. 各维度排名统计 ==========
+
+        #司机
+        driver_ranking = valid_df['驾驶员编号'].value_counts().head(10)
+        print("\n【Top 10 司机（服务人次）】")
+        for i, (driver, count) in enumerate(driver_ranking.items(), 1):
+            print(f"  {i}. 司机 {driver}: {count} 次")
+
+        #线路
+        route_ranking = valid_df['线路号'].value_counts().head(10)
+        print("\n【Top 10 线路（服务人次）】")
+        for i, (route, count) in enumerate(route_ranking.items(), 1):
+            print(f"  {i}. 线路 {route}: {count} 次")
+
+        #上车站点
+        board_ranking = valid_df['上车站点'].value_counts().head(10)
+        print("\n【Top 10 上车站点（服务人次）】")
+        for i, (station, count) in enumerate(board_ranking.items(), 1):
+            print(f"  {i}. 站点 {station}: {count} 次")
+
+        #车辆
+        vehicle_ranking = valid_df['车辆编号'].value_counts().head(10)
+        print("\n【Top 10 车辆（服务人次）】")
+        for i, (vehicle, count) in enumerate(vehicle_ranking.items(), 1):
+            print(f"  {i}. 车辆 {vehicle}: {count} 次")
+
+        #获取各维度的Top10
+        top_drivers = driver_ranking.index.tolist()
+        top_routes = route_ranking.index.tolist()
+        top_boards = board_ranking.index.tolist()
+        top_vehicles = vehicle_ranking.index.tolist()
+
+        top10_driver_counts = driver_ranking.values.tolist()
+        top10_route_counts = route_ranking.values.tolist()
+        top10_board_counts = board_ranking.values.tolist()
+        top10_vehicle_counts = vehicle_ranking.values.tolist()
+
+        #构建热力图数据矩阵（4×10）
+        heatmap_data = [
+            top10_driver_counts,  # 第1行：司机
+            top10_route_counts,  # 第2行：线路
+            top10_board_counts,  # 第3行：上车站点
+            top10_vehicle_counts  # 第4行：车辆
+        ]
+
+        row_labels = ['司机', '线路', '上车站点', '车辆']#行标签
+        col_labels = [f'Top{i + 1}' for i in range(10)]#列标签（Top1 ~ Top10）
+
+        fig, ax = plt.subplots(figsize=(12, 6))#绘制热力图
+
+        sns.heatmap(
+            heatmap_data,
+            annot=True,  # 显示数值
+            fmt='d',  # 整数格式
+            cmap='YlOrRd',  # 黄橙红渐变色
+            xticklabels=col_labels,
+            yticklabels=row_labels,
+            linewidths=0.5,
+            linecolor='white',
+            ax=ax
+        )
+
+        ax.set_title('服务绩效排名热力图\n各维度Top10实体服务人次对比', fontsize=14, fontweight='bold')
+        ax.set_xlabel('排名', fontsize=12)
+        ax.set_ylabel('维度', fontsize=12)
+        plt.xticks(rotation=0)#x轴标签旋转0度
+        plt.tight_layout()
+        plt.savefig('performance_heatmap.png', dpi=150, bbox_inches='tight')
+        print("\n图片已保存为: performance_heatmap.png")
+        plt.show()
+
+        print("\n" + "=" * 60)
+        print("【服务绩效规律分析】")
+        print("=" * 60)
+        ##此处为根据图片的结论说明
+        print("""请在此处填写不少于50字的分析结论
+
+        
+
+        （请根据实际数据补充详细分析）""")
+
+        return {
+            'driver_ranking': driver_ranking,
+            'route_ranking': route_ranking,
+            'board_ranking': board_ranking,
+            'vehicle_ranking': vehicle_ranking,
+            'heatmap_data': heatmap_data
+        }
+
     def run_analysis(self):
 
         if self.load_data() is None:#加载数据
@@ -446,6 +556,9 @@ class ICDataAnalyzer:
 
         ####任务五
         self.export_driver_info()
+
+        ####任务六
+        self.analyze_performance_ranking()
 
         return self.df
 
