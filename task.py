@@ -20,13 +20,35 @@ class ICDataAnalyzer:
             print(f"读取文件失败: {e}")
             return None
 
-    def compute_station_count(self):#计算搭乘站点数（上车站点与下车站点的绝对差值）
+    def compute_station_count(self):
+        #计算搭乘站点数（|下车站点 - 上车站点|），新增为 ride_stops 列
+        #若 ride_stops 为 0，视为异常记录，从数据集中删除
         if self.df is None:
             print("错误：数据未加载，请先调用 load_data()")
             return None
 
-        self.df['搭乘站点数'] = abs(self.df['上车站点'] - self.df['下车站点']) #计算绝对差值
-        return self.df['搭乘站点数']
+        try:
+            self.df['ride_stops'] = abs(self.df['上车站点'] - self.df['下车站点'])# 计算绝对差值
+            # print(f"  ride_stops范围: {self.df['ride_stops'].min()} - {self.df['ride_stops'].max()}")##调试用
+            abnormal_count = len(self.df[self.df['ride_stops'] == 0])# 统计异常记录（ride_stops == 0）
+
+            if abnormal_count > 0:
+                print(f"\n发现异常记录: {abnormal_count} 条 (ride_stops = 0)")
+                before_count = len(self.df)# 删除异常记录
+                self.df = self.df[self.df['ride_stops'] != 0]
+                after_count = len(self.df)
+
+                print(f"已删除 {before_count - after_count} 条异常记录")###用于报告数据处理进程
+                print(f"剩余数据: {after_count} 条")
+            else:
+                print(f"\n无异常记录 (ride_stops = 0 的记录数为 0)")
+
+            return self.df['ride_stops']
+
+        except KeyError as e:
+            print(f"错误：找不到列 {e}")
+            print(f"当前列名: {list(self.df.columns)}")
+            return None
 
     def get_basic_info(self):#获取数据集的基本信息
         if self.df is None:
