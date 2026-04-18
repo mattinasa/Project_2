@@ -152,15 +152,17 @@ class ICDataAnalyzer:
             return None
 
     def run_analysis(self):
+
         if self.load_data() is None:#加载数据
             return None
 
-        self.compute_station_count()#计算站数
-        self.print_head()#运行打印前五行
+        self.print_head()#打印前五行
         self.print_basic_info()#打印基本信息
-        self.parse_time()
-        return self.df
+        self.parse_time()#时间解析
+        self.compute_station_count()#计算节点并处理异常数据
+        self.check_missing_values(strategy='fill')#缺失值检查和处理，默认处理策略为填充数据，处理方式：数值取中位数，非数值取众数
 
+        return self.df
 
 
 
