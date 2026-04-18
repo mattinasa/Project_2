@@ -259,6 +259,25 @@ class ICDataAnalyzer:
 
         plt.show()
 
+    def run_route_analysis(self):#线路站点分析
+        if self.df is None:
+            print("错误：数据未加载，请先执行任务一")
+            return None
+
+        if 'ride_stops' not in self.df.columns:
+            print("错误：缺少 'ride_stops' 列，请先执行 compute_station_count()")
+            return None
+
+        route_stats = analyze_route_stops(self.df)#调用分析函数
+
+        print("\n" + "=" * 60)#打印前10行
+        print("【任务三：各线路平均搭乘站点数统计（前10条）】")
+        print("=" * 60)
+        print(route_stats.head(10))
+
+        plot_route_stops_top15(route_stats)#绘制可视化
+
+        return route_stats
 
     def run_analysis(self):
 
@@ -274,6 +293,9 @@ class ICDataAnalyzer:
         ####任务2：时间分布分析
         self.analyze_time_distribution()
         self.plot_hourly_distribution()
+
+        ####任务3：线路站点分析
+        self.run_route_analysis()
 
         return self.df
 
